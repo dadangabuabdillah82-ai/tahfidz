@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Laporan Tahfidz Santri</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial; background: linear-gradient(to right,#1d976c,#93f9b9); margin:0; padding:20px; }
+.container { max-width:1100px; margin:auto; background:white; padding:20px; border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,0.2);}
+h1{text-align:center}
+form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:10px;margin-bottom:20px}
+input,select,button{padding:8px;border-radius:8px;border:1px solid #ccc}
+button{background:#1b5e20;color:white;cursor:pointer}
+button:hover{background:#2e7d32}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:8px;border-bottom:1px solid #ddd;text-align:center}
+th{background:#1b5e20;color:white}
+.actions button{margin:2px;font-size:12px;padding:5px}
+.summary{margin-top:15px;font-weight:bold}
+canvas{margin-top:20px}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Sistem Laporan Tahfidz Santri</h1>
+
+<form id="tahfidzForm">
+<select id="ustadz" required>
+<option value="">Pilih Ustadz</option>
+<option>Ustadz Ahmad</option>
+<option>Ustadz Ali</option>
+<option>Ustadz Hasan</option>
+</select>
+<input type="text" id="nama" placeholder="Nama Santri" required>
+<input type="text" id="surah" placeholder="Surah / Juz" required>
+<input type="number" id="jumlah" placeholder="Jumlah Ayat" required>
+<button type="submit">Simpan</button>
+</form>
+
+<button onclick="exportCSV()">Export Excel</button>
+<button onclick="printPDF()">Export PDF</button>
+<button onclick="showRanking()">Lihat Ranking</button>
+
+<table>
+<thead>
+<tr>
+<th>Ustadz</th>
+<th>Nama</th>
+<th>Surah/Juz</th>
+<th>Jumlah</th>
+<th>Aksi</th>
+</tr>
+</thead>
+<tbody id="dataTable"></tbody>
+</table>
+
+<div class="summary" id="totalHafalan">Total Hafalan: 0 ayat</div>
+
+<canvas id="grafikHafalan"></canvas>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("tahfidzDataPro"))||[];
+let editIndex=null;
+let chart;
+
+document.getElementById("tahfidzForm").addEventListener("submit",function(e){
+e.preventDefault();
+const ustadz=document.getElementById("ustadz").value;
+const nama=document.getElementById("nama").value;
+const surah=document.getElementById("surah").value;
+const jumlah=parseInt(document.getElementById("jumlah").value);
+
+if(editIndex===null){data.push({ustadz,nama,surah,jumlah});}
+else{data[editIndex]={ustadz,nama,surah,jumlah};editIndex=null;}
+
+localStorage.setItem("tahfidzDataPro",JSON.stringify(data));
+renderTable();
+this.reset();
+});
+
+function renderTable(){
+const table=document.getElementById("dataTable");
+table.innerHTML="";
+let total=0;
+data.forEach((item,index)=>{
+total+=item.jumlah;
+table.innerHTML+=`<tr>
+<td>${item.ustadz}</td>
+<td>${item.nama}</td>
+<td>${item.surah}</td>
+<td>${item.jumlah}</td>
+<td class='actions'>
+<button onclick='editData(${index})'>Edit</button>
+<button onclick='deleteData(${index})'>Hapus</button>
+</td>
+</tr>`;
+});
+document.getElementById("totalHafalan").innerText="Total Hafalan: "+total+" ayat";
+updateChart();
+}
+
+function editData(i){
+const item=data[i];
+document.getElementById("ustadz").value=item.ustadz;
+document.getElementById("nama").value=item.nama;
+document.getElementById("surah").value=item.surah;
+document.getElementById("jumlah").value=item.jumlah;
+editIndex=i;
+}
+
+function deleteData(i){
+if(confirm("Hapus data?")){
+data.splice(i,1);
+localStorage.setItem("tahfidzDataPro",JSON.stringify(data));
+renderTable();
+}
+}
+
+function exportCSV(){
+let csv="Ustadz,Nama,Surah,Jumlah\n";
+data.forEach(d=>{csv+=`${d.ustadz},${d.nama},${d.surah},${d.jumlah}\n`;});
+const blob=new Blob([csv],{type:'text/csv'});
+const link=document.createElement('a');
+link.href=URL.createObjectURL(blob);
+link.download='laporan_tahfidz.csv';
+link.click();
+}
+
+function printPDF(){window.print();}
+
+function showRanking(){
+let ranking=[...data].sort((a,b)=>b.jumlah-a.jumlah);
+alert("Ranking Hafalan Terbanyak:\n"+ranking.map((r,i)=>`${i+1}. ${r.nama} - ${r.jumlah} ayat`).join("\n"));
+}
+
+function updateChart(){
+const ctx=document.getElementById('grafikHafalan');
+const names=data.map(d=>d.nama);
+const jumlah=data.map(d=>d.jumlah);
+if(chart){chart.destroy();}
+chart=new Chart(ctx,{type:'bar',data:{labels:names,datasets:[{label:'Jumlah Hafalan',data:jumlah}]}});
+}
+
+renderTable();
+</script>
+
+</body>
+</html>
